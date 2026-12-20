@@ -103,6 +103,7 @@
       border: 1px solid #45554a;
       border-radius: 8px;
       cursor: pointer;
+      touch-action: manipulation;
       white-space: nowrap;
     }
     .button:not(:disabled):hover { background: #354a3d; }
@@ -151,6 +152,9 @@
     summary { cursor: pointer; }
     details ul { margin: 10px 0; padding-left: 1.2em; color: var(--muted); font-size: .85rem; }
     details a { color: var(--gold); font-size: .8rem; }
+    @media (pointer: coarse) {
+      .button { min-height: 44px; }
+    }
     @media (max-width: 790px) {
       .layout { grid-template-columns: 1fr; }
       aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -230,6 +234,7 @@
           <div class="history-actions">
             <button class="button hint-button" id="link-history" type="button" hidden>关联 TXT</button>
             <button class="button hint-button" id="download-history" type="button">下载 TXT</button>
+            <button class="button hint-button" id="share-history" type="button" hidden>分享 TXT</button>
           </div>
           <p class="history-status" id="history-status" role="status"></p>
         </section>
@@ -277,6 +282,7 @@
     const historyRecords = new Map();
     const historyStatus = document.getElementById("history-status");
     const linkHistory = document.getElementById("link-history");
+    const shareHistoryButton = document.getElementById("share-history");
     let shoe = [];
     let dealer = [];
     let hands = [];
@@ -627,8 +633,25 @@
       const link = document.createElement("a");
       link.href = url;
       link.download = HISTORY_FILE;
+      document.body.append(link);
       link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
+    function canShareHistory() {
+      if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return false;
+      const sample = new File([HISTORY_TITLE], HISTORY_FILE, { type: "text/plain" });
+      return navigator.canShare({ files: [sample] });
+    }
+
+    async function shareHistory() {
+      const file = new File([historyText()], HISTORY_FILE, { type: "text/plain" });
+      try {
+        await navigator.share({ files: [file] });
+      } catch (error) {
+        if (error.name !== "AbortError") historyStatus.textContent = "无法打开分享，请点「下载 TXT」。";
+      }
     }
 
     function cardElement(card, hidden = false) {
@@ -784,6 +807,8 @@
     linkHistory.hidden = typeof window.showDirectoryPicker !== "function";
     linkHistory.addEventListener("click", connectHistoryFile);
     document.getElementById("download-history").addEventListener("click", downloadHistory);
+    shareHistoryButton.hidden = !canShareHistory();
+    shareHistoryButton.addEventListener("click", shareHistory);
     window.addEventListener("storage", event => {
       if (!event.key?.startsWith(HISTORY_PREFIX)) return;
       const round = storedRound(event.newValue);

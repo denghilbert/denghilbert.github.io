@@ -144,6 +144,7 @@
     .review-list li.different { border-left-color: var(--gold); }
     .review-note { margin-top: 7px; }
     .rates { display: grid; gap: 7px; }
+    .rates[hidden] { display: none; }
     .rates div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
     .rates dt { font-weight: 600; font-size: .85rem; }
     .rates dd { color: var(--gold); font-size: .85rem; font-variant-numeric: tabular-nums; }
@@ -237,6 +238,14 @@
             <button class="button hint-button" id="share-history" type="button" hidden>分享 TXT</button>
           </div>
           <p class="history-status" id="history-status" role="status"></p>
+        </section>
+        <section class="panel">
+          <h2>GitHub 训练统计</h2>
+          <dl class="rates" id="published-rates" hidden>
+            <div><dt>总胜率</dt><dd id="published-overall-rate"></dd></div>
+            <div><dt>基本策略胜率</dt><dd id="published-strategy-rate"></dd></div>
+          </dl>
+          <p class="history-status" id="published-stats-status" role="status">正在读取统计…</p>
         </section>
         <details class="panel">
           <summary>牌桌规则</summary>
@@ -538,9 +547,12 @@
       saveLinkedHistory();
     }
 
+    function formatWinRate(wins, rounds) {
+      return rounds ? `${(100 * wins / rounds).toFixed(1)}%（${wins}/${rounds}）` : "—";
+    }
+
     function winRate(rounds) {
-      const wins = rounds.filter(round => round.points > 0).length;
-      return rounds.length ? `${(100 * wins / rounds.length).toFixed(1)}%（${wins}/${rounds.length}）` : "—";
+      return formatWinRate(rounds.filter(round => round.points > 0).length, rounds.length);
     }
 
     function historyRates() {
@@ -554,6 +566,32 @@
       document.getElementById("strategy-rate").textContent = rates.strategy;
       if (!historyFile) {
         historyStatus.textContent = browserHistoryAvailable ? "历史保存在此浏览器。" : "浏览器无法保存历史，可下载 TXT。";
+      }
+    }
+
+    function isWinCount(value) {
+      return Number.isSafeInteger(value?.wins) && Number.isSafeInteger(value?.rounds)
+        && value.wins >= 0 && value.rounds >= value.wins;
+    }
+
+    async function loadPublishedStats() {
+      const status = document.getElementById("published-stats-status");
+      try {
+        const response = await fetch("./training-stats.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("Stats file is unavailable");
+        const { overall, basicStrategy, updatedAt } = await response.json();
+        const updated = new Date(updatedAt);
+        if (!isWinCount(overall) || !isWinCount(basicStrategy)
+          || basicStrategy.wins > overall.wins || basicStrategy.rounds > overall.rounds
+          || !Number.isFinite(updated.getTime())) {
+          throw new Error("Invalid training stats");
+        }
+        document.getElementById("published-overall-rate").textContent = formatWinRate(overall.wins, overall.rounds);
+        document.getElementById("published-strategy-rate").textContent = formatWinRate(basicStrategy.wins, basicStrategy.rounds);
+        document.getElementById("published-rates").hidden = false;
+        status.textContent = `更新于 ${updated.toLocaleDateString("zh-CN")} ${updated.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`;
+      } catch {
+        status.textContent = "暂时无法读取 GitHub 统计。";
       }
     }
 
@@ -828,6 +866,7 @@
     loadHistory();
     nextRound();
     render();
+    loadPublishedStats();
   </script>
 </body>
 </html>

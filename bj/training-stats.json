@@ -1,0 +1,11 @@
+{
+  "updatedAt": "2026-12-20T07:27:02Z",
+  "overall": {
+    "wins": 3,
+    "rounds": 6
+  },
+  "basicStrategy": {
+    "wins": 2,
+    "rounds": 5
+  }
+}

@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blackjack 练习桌</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #101814;
+      --panel: #18241e;
+      --line: #34443a;
+      --ink: #f5f0e3;
+      --muted: #bac9bc;
+      --gold: #ecd293;
+      --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at top, #26352b, var(--page) 65%);
+      color: var(--ink);
+      font: 15px/1.5 var(--sans);
+    }
+    button { font: inherit; }
+    button:focus-visible, summary:focus-visible, a:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 4px;
+    }
+    button:disabled { cursor: default; opacity: .45; }
+    main { width: min(1120px, 100% - 48px); margin: 0 auto; padding: 40px 0; }
+    .masthead { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font: 500 clamp(2.35rem, 6vw, 4.1rem)/1.05 Georgia, var(--sans); letter-spacing: -.065em; }
+    h1 span { color: var(--gold); font: 600 .46em/1 var(--sans); letter-spacing: -.035em; white-space: nowrap; }
+    .session-label { color: var(--muted); white-space: nowrap; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 276px; gap: 20px; align-items: start; }
+    .table, .panel { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+    .table { overflow: hidden; }
+    .felt {
+      min-height: 405px;
+      padding: 28px 18px 32px;
+      background:
+        repeating-linear-gradient(115deg, #fff0 0 3px, #fff1 4px 5px, #fff0 6px 8px) center / auto,
+        radial-gradient(ellipse at top, #236447, #10372c 90%);
+      background-blend-mode: soft-light, normal;
+      text-align: center;
+    }
+    .seat-label { display: flex; gap: 8px; justify-content: center; align-items: center; min-height: 29px; font-size: .9rem; }
+    .total, .tag { padding: 1px 7px; border: 1px solid #e7f7e749; border-radius: 999px; white-space: nowrap; font-size: .76rem; }
+    .tag { color: var(--gold); }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 19px auto;
+      max-width: 500px;
+      color: #e8dfa8b5;
+      font-size: .65rem;
+    }
+    .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid #e8dfa84d; }
+    .players { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: center; }
+    .hand { padding: 6px 9px 9px; border: 1px solid transparent; border-radius: 12px; }
+    .hand.active { border-color: #ecd2939e; background: #07231933; }
+    .cards { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .players:has(.hand:nth-child(2)) .cards { max-width: 156px; }
+    .card {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 57px;
+      aspect-ratio: 5 / 7;
+      color: #222a25;
+      background: #faf6e9;
+      border: 1px solid #e8e0ca;
+      border-radius: 7px;
+      box-shadow: 0 3px 6px #07160f55;
+      font: 30px/1 Georgia, serif;
+    }
+    .card.red { color: #a52636; }
+    .card.back {
+      border: 4px solid #ede3c7;
+      color: #eece863b;
+      background: repeating-linear-gradient(45deg, #395846 0 3px, #253e35 3px 6px);
+      font-size: 23px;
+    }
+    .rank { position: absolute; top: 5px; left: 5px; font: 700 13px/1 var(--sans); }
+    .rank:last-child { inset: auto 5px 5px auto; transform: rotate(180deg); }
+    .table-footer { padding: 18px 20px 20px; border-top: 1px solid var(--line); }
+    .status { min-height: 25px; margin-bottom: 12px; overflow-wrap: anywhere; }
+    .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(114px, 1.25fr); gap: 8px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 43px;
+      padding: 7px 9px;
+      color: var(--ink);
+      background: #25342b;
+      border: 1px solid #45554a;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .button:not(:disabled):hover { background: #354a3d; }
+    .button.primary { background: var(--gold); border-color: var(--gold); color: #262011; font-weight: 700; }
+    .button.primary:not(:disabled):hover { background: #f8e2ae; }
+    kbd { opacity: .8; font: .72rem/1.2 var(--sans); }
+    aside { display: grid; gap: 12px; }
+    .panel { padding: 17px 18px; }
+    h2, summary { font-size: 1rem; font-weight: 700; }
+    .panel h2 { margin-bottom: 10px; }
+    .shoe-count { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); }
+    .shoe-count strong, .stats dd { color: var(--ink); font-variant-numeric: tabular-nums; }
+    progress {
+      display: block;
+      width: 100%;
+      height: 6px;
+      margin-top: 11px;
+      overflow: hidden;
+      border: 0;
+      border-radius: 8px;
+      background: #34443a;
+      appearance: none;
+    }
+    progress::-webkit-progress-bar { background: #34443a; }
+    progress::-webkit-progress-value { background: var(--gold); border-radius: 8px; }
+    progress::-moz-progress-bar { background: var(--gold); border-radius: 8px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .stats dt { color: var(--muted); font-size: .76rem; }
+    .stats dd { font-weight: 700; font-size: 1.15rem; }
+    .hint { min-height: 45px; margin-top: 9px; color: var(--muted); font-size: .86rem; }
+    .hint strong, .review strong { color: var(--gold); }
+    .hint-button { min-height: 32px; padding: 4px 10px; font-size: .84rem; }
+    .button[hidden] { display: none; }
+    .review { color: var(--muted); font-size: .86rem; }
+    .review h3 { margin: 10px 0 0; color: var(--ink); font-size: .86rem; }
+    .review-list { display: grid; gap: 7px; margin: 8px 0 0; padding: 0; list-style: none; }
+    .review-list li { padding: 6px 8px; border-left: 2px solid var(--line); background: #ffffff06; }
+    .review-list li.different { border-left-color: var(--gold); }
+    .review-note { margin-top: 7px; }
+    .rates { display: grid; gap: 7px; }
+    .rates div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+    .rates dt { font-weight: 600; font-size: .85rem; }
+    .rates dd { color: var(--gold); font-size: .85rem; font-variant-numeric: tabular-nums; }
+    .history-help, .history-status { margin-top: 8px; color: var(--muted); font-size: .76rem; }
+    .history-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    summary { cursor: pointer; }
+    details ul { margin: 10px 0; padding-left: 1.2em; color: var(--muted); font-size: .85rem; }
+    details a { color: var(--gold); font-size: .8rem; }
+    @media (max-width: 790px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      main { width: calc(100% - 24px); padding: 24px 0; }
+      .masthead { margin-bottom: 16px; align-items: start; flex-direction: column; gap: 6px; }
+      .felt { min-height: 332px; padding: 21px 8px; }
+      .card { width: 46px; font-size: 24px; }
+      .rank { font-size: 11px; }
+      .table-footer { padding: 14px 12px; }
+      .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+      .primary { grid-column: 1 / -1; }
+      .button { padding-inline: 3px; font-size: .87rem; }
+      .actions kbd { display: none; }
+      .players:has(.hand:nth-child(2)) .cards { max-width: 112px; }
+      .panel { padding: 12px; }
+      .stats { gap: 3px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <h1>Blackjack <span>练习桌</span></h1>
+      <p class="session-label">6 副牌 · 虚拟积分</p>
+    </header>
+    <div class="layout">
+      <section class="table" aria-label="练习牌桌">
+        <div class="felt">
+          <section aria-labelledby="dealer-label">
+            <h2 class="seat-label" id="dealer-label">庄家 <span id="dealer-total" class="total"></span></h2>
+            <div class="cards" id="dealer-cards" role="group" aria-label="庄家的牌"></div>
+          </section>
+          <div class="divider" aria-hidden="true">◆</div>
+          <div class="players" id="player-hands" role="group" aria-label="玩家手牌"></div>
+        </div>
+        <div class="table-footer">
+          <p id="status" class="status" role="status"></p>
+          <div class="actions">
+            <button class="button" type="button" data-action="hit" aria-keyshortcuts="H">要牌 <kbd>H</kbd></button>
+            <button class="button" type="button" data-action="stand" aria-keyshortcuts="S">停牌 <kbd>S</kbd></button>
+            <button class="button" type="button" data-action="double" aria-keyshortcuts="D">加倍 <kbd>D</kbd></button>
+            <button class="button" type="button" data-action="split" aria-keyshortcuts="P">分牌 <kbd>P</kbd></button>
+            <button class="button primary" type="button" data-action="next" aria-keyshortcuts="N">下一局 <kbd>N</kbd></button>
+          </div>
+        </div>
+      </section>
+      <aside aria-label="练习信息">
+        <section class="panel">
+          <h2>牌靴</h2>
+          <p class="shoe-count"><span>剩余牌数</span><strong id="shoe-count"></strong></p>
+          <progress id="shoe-progress" max="312" aria-label="剩余牌数"></progress>
+        </section>
+        <section class="panel">
+          <h2>本次练习</h2>
+          <dl class="stats">
+            <div><dt>胜</dt><dd id="wins">0</dd></div>
+            <div><dt>负</dt><dd id="losses">0</dd></div>
+            <div><dt>平</dt><dd id="pushes">0</dd></div>
+            <div><dt>净积分</dt><dd id="net">0</dd></div>
+          </dl>
+        </section>
+        <section class="panel">
+          <h2>基本策略</h2>
+          <button class="button hint-button" id="hint-button" type="button">查看建议</button>
+          <p class="hint" id="hint" aria-live="polite"></p>
+          <div class="review" id="review" hidden></div>
+        </section>
+        <section class="panel">
+          <h2>历史统计</h2>
+          <dl class="rates">
+            <div><dt>总胜率</dt><dd id="overall-rate"></dd></div>
+            <div><dt>基本策略胜率</dt><dd id="strategy-rate"></dd></div>
+          </dl>
+          <p class="history-help">分牌合并结算，平局计入局数。基本策略胜率只计有操作且每一步都符合建议的对局。</p>
+          <div class="history-actions">
+            <button class="button hint-button" id="link-history" type="button" hidden>关联 TXT</button>
+            <button class="button hint-button" id="download-history" type="button">下载 TXT</button>
+          </div>
+          <p class="history-status" id="history-status" role="status"></p>
+        </section>
+        <details class="panel">
+          <summary>牌桌规则</summary>
+          <ul>
+            <li>每手 10 积分。普通获胜按 1:1，起手 Blackjack 按 3:2。</li>
+            <li>庄家软 17 停牌。明牌是 A 或 10 点牌时，先检查 Blackjack。</li>
+            <li>同点数的两张牌可分，最多四手。分牌后可加倍，分开的 A 各补一张。</li>
+            <li>本桌无保险和投降。剩余牌数为 78 张或更少时，下一局前洗牌。</li>
+          </ul>
+          <a href="https://wizardofodds.com/games/blackjack/strategy/4-decks/" target="_blank" rel="noopener noreferrer">查看基本策略表 ↗</a>
+        </details>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+    const SUITS = [
+      { symbol: "♠", name: "黑桃", red: false },
+      { symbol: "♥", name: "红桃", red: true },
+      { symbol: "♣", name: "梅花", red: false },
+      { symbol: "♦", name: "方块", red: true },
+    ];
+    const DECKS = 6;
+    const SHOE_SIZE = DECKS * RANKS.length * SUITS.length;
+    const CUT_POINT = SHOE_SIZE / 4;
+    const STAKE = 10;
+    const HISTORY_PREFIX = "blackjack.practice.round.v1.";
+    const HISTORY_TITLE = "Blackjack 练习历史 · v1";
+    const HISTORY_FILE = "blackjack-history.txt";
+    const STRATEGY_RESULT = { correct: "全部符合基本策略", different: "偏离基本策略", automatic: "无操作" };
+    const ACTION_LABELS = { hit: "要牌", stand: "停牌", double: "加倍", split: "分牌" };
+    const KEY_ACTIONS = { h: "hit", s: "stand", d: "double", p: "split", n: "next" };
+    const buttons = Object.fromEntries(
+      Array.from(document.querySelectorAll("[data-action]"), button => [button.dataset.action, button]),
+    );
+    const stats = { wins: 0, losses: 0, pushes: 0, net: 0 };
+    const hint = document.getElementById("hint");
+    const hintButton = document.getElementById("hint-button");
+    const review = document.getElementById("review");
+    const historyRecords = new Map();
+    const historyStatus = document.getElementById("history-status");
+    const linkHistory = document.getElementById("link-history");
+    let shoe = [];
+    let dealer = [];
+    let hands = [];
+    let activeHand = 0;
+    let roundOver = true;
+    let showHint = false;
+    let roundMessage = "";
+    let historyFile = null;
+    let historyWrite = Promise.resolve();
+    let browserHistoryAvailable = true;
+
+    function shuffleShoe() {
+      const deck = SUITS.flatMap(suit => RANKS.map(rank => ({ rank, suit })));
+      shoe = Array.from({ length: DECKS }, () => deck).flat();
+      for (let index = shoe.length - 1; index > 0; index -= 1) {
+        const other = Math.floor(Math.random() * (index + 1));
+        [shoe[index], shoe[other]] = [shoe[other], shoe[index]];
+      }
+    }
+
+    function cardValue(card) {
+      if (card.rank === "A") return 1;
+      return Math.min(10, RANKS.indexOf(card.rank) + 1);
+    }
+
+    function score(cards) {
+      const lowTotal = cards.reduce((sum, card) => sum + cardValue(card), 0);
+      const soft = lowTotal + 10 <= 21 && cards.some(card => card.rank === "A");
+      return { total: lowTotal + (soft ? 10 : 0), soft };
+    }
+
+    function isBlackjack(cards) {
+      return cards.length === 2 && score(cards).total === 21;
+    }
+
+    function makeHand(cards, fromSplit = false, decisions = []) {
+      return { cards, fromSplit, stake: STAKE, done: false, result: "", decisions };
+    }
+
+    function nextRound() {
+      if (shoe.length <= CUT_POINT) shuffleShoe();
+      const first = shoe.pop();
+      const upcard = shoe.pop();
+      hands = [makeHand([first, shoe.pop()])];
+      dealer = [upcard, shoe.pop()];
+      activeHand = 0;
+      roundOver = false;
+      showHint = false;
+      roundMessage = "";
+      if (isBlackjack(dealer) || isBlackjack(hands[0].cards)) settleRound();
+    }
+
+    function canSplit(hand) {
+      return hand.cards.length === 2 && hands.length < 4
+        && cardValue(hand.cards[0]) === cardValue(hand.cards[1]);
+    }
+
+    function availableActions() {
+      if (roundOver) return ["next"];
+      const hand = hands[activeHand];
+      const actions = ["hit", "stand"];
+      if (hand.cards.length === 2) actions.push("double");
+      if (canSplit(hand)) actions.push("split");
+      return actions;
+    }
+
+    function advanceHand() {
+      while (activeHand < hands.length) {
+        const hand = hands[activeHand];
+        // A waiting split hand receives its second card only when its turn begins.
+        if (hand.cards.length === 1) {
+          hand.cards.push(shoe.pop());
+          hand.done = hand.cards[0].rank === "A" || score(hand.cards).total === 21;
+        }
+        if (!hand.done) return;
+        activeHand += 1;
+      }
+      settleRound();
+    }
+
+    function play(action) {
+      if (!availableActions().includes(action)) return;
+      showHint = false;
+      if (action === "next") {
+        nextRound();
+        render();
+        return;
+      }
+
+      const hand = hands[activeHand];
+      hand.decisions.push({
+        cards: hand.cards.map(card => card.rank).join(" + "),
+        total: totalLabel(hand.cards),
+        chosen: action,
+        recommended: recommend(hand, dealer[0]),
+      });
+      if (action === "split") {
+        const [first, second] = hand.cards;
+        hands.splice(activeHand, 1, makeHand([first], true, hand.decisions), makeHand([second], true));
+      } else {
+        if (action === "double") hand.stake *= 2;
+        if (action === "hit" || action === "double") hand.cards.push(shoe.pop());
+        hand.done = action !== "hit" || score(hand.cards).total >= 21;
+      }
+      advanceHand();
+      render();
+    }
+
+    function settleRound() {
+      const dealerBlackjack = isBlackjack(dealer);
+      const needsDealer = hands.some(hand =>
+        score(hand.cards).total <= 21 && (hand.fromSplit || !isBlackjack(hand.cards)),
+      );
+      if (!dealerBlackjack && needsDealer) {
+        while (score(dealer).total < 17) dealer.push(shoe.pop());
+      }
+      const dealerTotal = score(dealer).total;
+      let roundNet = 0;
+
+      for (const hand of hands) {
+        const playerTotal = score(hand.cards).total;
+        const playerBlackjack = !hand.fromSplit && isBlackjack(hand.cards);
+        let points;
+        let label;
+        if (playerTotal > 21) {
+          points = -hand.stake;
+          label = "爆牌";
+        } else if (dealerBlackjack) {
+          points = playerBlackjack ? 0 : -hand.stake;
+          label = playerBlackjack ? "平局" : "负";
+        } else if (playerBlackjack) {
+          points = hand.stake * 1.5;
+          label = "Blackjack";
+        } else if (dealerTotal > 21 || playerTotal > dealerTotal) {
+          points = hand.stake;
+          label = "胜";
+        } else if (playerTotal === dealerTotal) {
+          points = 0;
+          label = "平局";
+        } else {
+          points = -hand.stake;
+          label = "负";
+        }
+        stats[points > 0 ? "wins" : points < 0 ? "losses" : "pushes"] += 1;
+        roundNet += points;
+        hand.result = `${label} · ${signed(points)}`;
+      }
+
+      stats.net += roundNet;
+      const dealerResult = dealerBlackjack ? "庄家 Blackjack" : dealerTotal > 21 ? "庄家爆牌" : "结算完成";
+      roundMessage = `${dealerResult}，本局 ${signed(roundNet)} 积分。`;
+      roundOver = true;
+      recordRound(roundNet);
+    }
+
+    function recommend(hand, upcard) {
+      const { total, soft } = score(hand.cards);
+      const dealerValue = upcard.rank === "A" ? 11 : cardValue(upcard);
+      const doubleOr = fallback => hand.cards.length === 2 ? "double" : fallback;
+
+      if (canSplit(hand)) {
+        const rank = hand.cards[0].rank;
+        if (rank === "A" || rank === "8") return "split";
+        if ((rank === "2" || rank === "3" || rank === "7") && dealerValue <= 7) return "split";
+        if (rank === "4" && (dealerValue === 5 || dealerValue === 6)) return "split";
+        if (rank === "6" && dealerValue <= 6) return "split";
+        if (rank === "9" && (dealerValue <= 6 || dealerValue === 8 || dealerValue === 9)) return "split";
+      }
+
+      if (soft) {
+        if (total >= 19) return "stand";
+        if (total === 18) {
+          if (dealerValue >= 3 && dealerValue <= 6) return doubleOr("stand");
+          return [2, 7, 8].includes(dealerValue) ? "stand" : "hit";
+        }
+        const minimum = total === 17 ? 3 : total >= 15 ? 4 : 5;
+        if (total >= 13 && dealerValue >= minimum && dealerValue <= 6) return doubleOr("hit");
+        return "hit";
+      }
+
+      if (total >= 17) return "stand";
+      if (total >= 13) return dealerValue <= 6 ? "stand" : "hit";
+      if (total === 12) return dealerValue >= 4 && dealerValue <= 6 ? "stand" : "hit";
+      if (total === 11 && dealerValue <= 10) return doubleOr("hit");
+      if (total === 10 && dealerValue <= 9) return doubleOr("hit");
+      if (total === 9 && dealerValue >= 3 && dealerValue <= 6) return doubleOr("hit");
+      return "hit";
+    }
+
+    function signed(points) {
+      return points > 0 ? `+${points}` : String(points);
+    }
+
+    function rememberRound(round) {
+      if (historyRecords.has(round.id)) return;
+      historyRecords.set(round.id, round);
+      try {
+        localStorage.setItem(HISTORY_PREFIX + round.id, JSON.stringify(round));
+      } catch {
+        browserHistoryAvailable = false;
+      }
+    }
+
+    function storedRound(value) {
+      try {
+        const round = JSON.parse(value);
+        if (typeof round?.id === "string" && typeof round.time === "string"
+          && Number.isFinite(round.points) && Object.hasOwn(STRATEGY_RESULT, round.strategy)
+          && typeof round.details === "string") return round;
+      } catch {
+        // A damaged entry should not prevent the remaining history from loading.
+      }
+      return null;
+    }
+
+    function loadHistory() {
+      try {
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (!key?.startsWith(HISTORY_PREFIX)) continue;
+          const round = storedRound(localStorage.getItem(key));
+          if (round) historyRecords.set(round.id, round);
+        }
+      } catch {
+        browserHistoryAvailable = false;
+      }
+      renderHistory();
+    }
+
+    function describeCards(cards) {
+      return cards.map(card => `${card.rank}${card.suit.symbol}`).join(" ");
+    }
+
+    function recordRound(points) {
+      const decisions = hands.flatMap(hand => hand.decisions);
+      const strategy = decisions.length === 0 ? "automatic"
+        : decisions.every(decision => decision.chosen === decision.recommended) ? "correct" : "different";
+      const details = [`庄家明牌 ${dealer[0].rank}，最终手牌 ${describeCards(dealer)}`];
+      hands.forEach((hand, index) => {
+        details.push(`第 ${index + 1} 手  ${describeCards(hand.cards)} · ${hand.result}`);
+        for (const decision of hand.decisions) {
+          details.push(`  ${decision.cards} · ${decision.total} 点 · 你选${ACTION_LABELS[decision.chosen]} · 建议${ACTION_LABELS[decision.recommended]}`);
+        }
+      });
+      rememberRound({
+        id: crypto.randomUUID(),
+        time: new Date().toISOString(),
+        points,
+        strategy,
+        details: details.join("\n"),
+      });
+      renderHistory();
+      saveLinkedHistory();
+    }
+
+    function winRate(rounds) {
+      const wins = rounds.filter(round => round.points > 0).length;
+      return rounds.length ? `${(100 * wins / rounds.length).toFixed(1)}%（${wins}/${rounds.length}）` : "—";
+    }
+
+    function historyRates() {
+      const rounds = [...historyRecords.values()];
+      return { total: winRate(rounds), strategy: winRate(rounds.filter(round => round.strategy === "correct")) };
+    }
+
+    function renderHistory() {
+      const rates = historyRates();
+      document.getElementById("overall-rate").textContent = rates.total;
+      document.getElementById("strategy-rate").textContent = rates.strategy;
+      if (!historyFile) {
+        historyStatus.textContent = browserHistoryAvailable ? "历史保存在此浏览器。" : "浏览器无法保存历史，可下载 TXT。";
+      }
+    }
+
+    function historyText() {
+      const rates = historyRates();
+      const header = `${HISTORY_TITLE}\n总胜率 ${rates.total}\n基本策略胜率 ${rates.strategy}`;
+      const rounds = [...historyRecords.values()].sort((first, second) => first.time.localeCompare(second.time));
+      const entries = rounds.map(round => {
+        const outcome = round.points > 0 ? "胜" : round.points < 0 ? "负" : "平";
+        return `【${round.time}】${outcome} ${signed(round.points)} 积分 · ${STRATEGY_RESULT[round.strategy]}\nID ${round.id}\n${round.details}`;
+      });
+      return [header, ...entries].join("\n\n") + "\n";
+    }
+
+    function readHistoryText(text) {
+      if (text === "") return [];
+      const [header, ...entries] = text.trim().replaceAll("\r\n", "\n").split("\n\n");
+      const unreadable = () => new Error("该 TXT 的格式无法读取，请选择其他目录或下载新记录。");
+      if (header.split("\n")[0] !== HISTORY_TITLE) throw unreadable();
+      return entries.map(entry => {
+        const match = entry.match(/^【([^】]+)】[胜负平] ([+-]?\d+) 积分 · ([^\n]+)\nID ([\w-]+)\n([\s\S]+)$/);
+        if (!match) throw unreadable();
+        const [, time, points, label, id, details] = match;
+        const strategy = Object.keys(STRATEGY_RESULT).find(key => STRATEGY_RESULT[key] === label);
+        if (!strategy) throw unreadable();
+        return { id, time, points: Number(points), strategy, details };
+      });
+    }
+
+    function saveLinkedHistory() {
+      const destination = historyFile;
+      if (!destination) return historyWrite;
+      historyWrite = historyWrite.then(async () => {
+        if (destination !== historyFile) return;
+        const save = async () => {
+          const previous = await (await destination.getFile()).text();
+          for (const round of readHistoryText(previous)) rememberRound(round);
+          renderHistory();
+          const next = historyText();
+          if (next === previous) return;
+          const writer = await destination.createWritable({ mode: "exclusive" });
+          try {
+            await writer.write(next);
+            await writer.close();
+          } catch (error) {
+            await writer.abort().catch(() => {});
+            throw error;
+          }
+        };
+        if (navigator.locks) await navigator.locks.request(HISTORY_PREFIX, save);
+        else await save();
+        if (destination === historyFile) historyStatus.textContent = `已保存到 ${HISTORY_FILE}。`;
+      }).catch(error => {
+        if (destination !== historyFile) return;
+        historyFile = null;
+        historyStatus.textContent = error.message.startsWith("该 TXT")
+          ? error.message : "自动写入 TXT 失败。可重新关联或下载记录。";
+      });
+      return historyWrite;
+    }
+
+    async function connectHistoryFile() {
+      linkHistory.disabled = true;
+      try {
+        const directory = await window.showDirectoryPicker({ id: "blackjack-history", mode: "readwrite" });
+        historyFile = await directory.getFileHandle(HISTORY_FILE, { create: true });
+        await saveLinkedHistory();
+      } catch (error) {
+        if (error.name !== "AbortError") historyStatus.textContent = "无法打开 TXT 位置，可下载记录。";
+      } finally {
+        linkHistory.disabled = false;
+      }
+    }
+
+    function downloadHistory() {
+      const url = URL.createObjectURL(new Blob([historyText()], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = HISTORY_FILE;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function cardElement(card, hidden = false) {
+      const node = document.createElement("span");
+      node.className = hidden ? "card back" : card.suit.red ? "card red" : "card";
+      node.setAttribute("role", "img");
+      node.setAttribute("aria-label", hidden ? "暗牌" : `${card.suit.name} ${card.rank}`);
+      if (hidden) {
+        node.textContent = "◆";
+      } else {
+        const rank = document.createElement("span");
+        rank.className = "rank";
+        rank.textContent = card.rank;
+        node.append(rank, card.suit.symbol, rank.cloneNode(true));
+      }
+      return node;
+    }
+
+    function totalLabel(cards) {
+      const { total, soft } = score(cards);
+      return soft ? `软 ${total}` : String(total);
+    }
+
+    function renderHand(hand, index) {
+      const section = document.createElement("section");
+      const active = !roundOver && index === activeHand;
+      section.className = active ? "hand active" : "hand";
+      const label = document.createElement("h2");
+      label.className = "seat-label";
+      label.textContent = hands.length > 1 ? `第 ${index + 1} 手` : "你的手牌";
+      const points = document.createElement("span");
+      points.className = "total";
+      points.textContent = hand.cards.length > 1 ? totalLabel(hand.cards) : "待补牌";
+      label.append(points);
+      if (hand.result || hand.stake > STAKE) {
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = hand.result || `${hand.stake} 积分`;
+        label.append(tag);
+      }
+      const cards = document.createElement("div");
+      cards.className = "cards";
+      cards.append(...hand.cards.map(card => cardElement(card)));
+      section.append(label, cards);
+      return section;
+    }
+
+    function renderHint() {
+      hintButton.hidden = roundOver;
+      hint.hidden = roundOver;
+      review.hidden = !roundOver;
+      if (roundOver) {
+        hint.textContent = "";
+        renderReview();
+        return;
+      }
+      review.replaceChildren();
+      if (!showHint) {
+        hint.textContent = "";
+        return;
+      }
+      const hand = hands[activeHand];
+      const upcard = dealer[0];
+      const suggestion = document.createElement("strong");
+      suggestion.textContent = ACTION_LABELS[recommend(hand, upcard)];
+      hint.replaceChildren(suggestion, ` · 你是 ${totalLabel(hand.cards)}，庄家亮 ${upcard.rank}。`);
+    }
+
+    function renderReview() {
+      review.replaceChildren();
+      const context = document.createElement("p");
+      context.textContent = `本局回顾 · 庄家明牌 ${dealer[0].rank}`;
+      review.append(context);
+
+      if (hands.length === 1 && hands[0].decisions.length === 0) {
+        const note = document.createElement("p");
+        note.className = "review-note";
+        const dealerBlackjack = isBlackjack(dealer);
+        const playerBlackjack = isBlackjack(hands[0].cards);
+        const subject = dealerBlackjack && playerBlackjack ? "双方" : dealerBlackjack ? "庄家" : "你";
+        note.textContent = `${subject}起手 Blackjack，本局自动结算。`;
+        review.append(note);
+        return;
+      }
+
+      hands.forEach((hand, index) => {
+        if (hands.length > 1) {
+          const heading = document.createElement("h3");
+          heading.textContent = `第 ${index + 1} 手`;
+          review.append(heading);
+        }
+
+        if (hand.decisions.length === 0) {
+          const note = document.createElement("p");
+          note.className = "review-note";
+          note.textContent = hand.cards[0].rank === "A"
+            ? "分开的 A 补一张后自动停牌。"
+            : "补牌后达到 21 点，自动停牌。";
+          review.append(note);
+          return;
+        }
+
+        const list = document.createElement("ol");
+        list.className = "review-list";
+        for (const decision of hand.decisions) {
+          const row = document.createElement("li");
+          const cards = document.createElement("p");
+          cards.textContent = `${decision.cards} · ${decision.total} 点`;
+          const result = document.createElement("p");
+          const suggestion = document.createElement("strong");
+          const matched = decision.chosen === decision.recommended;
+          suggestion.textContent = `建议${ACTION_LABELS[decision.recommended]}`;
+          if (!matched) row.className = "different";
+          result.append(suggestion, matched ? " · 与建议一致" : ` · 你选${ACTION_LABELS[decision.chosen]}`);
+          row.append(cards, result);
+          list.append(row);
+        }
+        review.append(list);
+      });
+    }
+
+    function render() {
+      document.getElementById("dealer-total").textContent = roundOver
+        ? totalLabel(dealer) : `明牌 ${dealer[0].rank}`;
+      document.getElementById("dealer-cards").replaceChildren(
+        ...dealer.map((card, index) => cardElement(card, !roundOver && index === 1)),
+      );
+      document.getElementById("player-hands").replaceChildren(...hands.map(renderHand));
+      document.getElementById("status").textContent = roundOver ? roundMessage
+        : hands.length > 1 ? `请为第 ${activeHand + 1} 手选择操作。` : "请选择操作。";
+      document.getElementById("shoe-count").textContent = `${shoe.length} / ${SHOE_SIZE}`;
+      document.getElementById("shoe-progress").value = shoe.length;
+      for (const [key, value] of Object.entries(stats)) {
+        document.getElementById(key).textContent = key === "net" ? signed(value) : value;
+      }
+      const actions = availableActions();
+      for (const [action, button] of Object.entries(buttons)) {
+        button.disabled = !actions.includes(action);
+      }
+      renderHint();
+    }
+
+    for (const [action, button] of Object.entries(buttons)) {
+      button.addEventListener("click", () => {
+        play(action);
+        if (button.disabled) (roundOver ? buttons.next : buttons.hit).focus();
+      });
+    }
+    hintButton.addEventListener("click", () => {
+      showHint = true;
+      renderHint();
+    });
+    linkHistory.hidden = typeof window.showDirectoryPicker !== "function";
+    linkHistory.addEventListener("click", connectHistoryFile);
+    document.getElementById("download-history").addEventListener("click", downloadHistory);
+    window.addEventListener("storage", event => {
+      if (!event.key?.startsWith(HISTORY_PREFIX)) return;
+      const round = storedRound(event.newValue);
+      if (!round || historyRecords.has(round.id)) return;
+      historyRecords.set(round.id, round);
+      renderHistory();
+      saveLinkedHistory();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      const action = KEY_ACTIONS[event.key.toLowerCase()];
+      if (action && !buttons[action].disabled) {
+        event.preventDefault();
+        buttons[action].click();
+      }
+    });
+    loadHistory();
+    nextRound();
+    render();
+  </script>
+</body>
+</html>
